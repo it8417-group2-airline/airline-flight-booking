@@ -23,7 +23,7 @@ Legend: **PK** primary key · **FK** foreign key · **UQ** unique · **NN** not 
 | 8 | `python vector/embed_flight_notes.py` | after 6, and whenever notes change |
 | – | `05`, `06` (CRUD demos), `vector/02` (search demo) | any time, they clean up after themselves |
 | – | `08`, `10`, `12`, `vector/03` | one-off upgrades of the live database (already applied on Supabase) |
-| – | `11_read_only_role.sql` | optional, only if a separate read-only login is wanted |
+| – | `11_read_only_role.sql` | once, the read-only login used by the Databricks extract |
 | – | `13_flow4_writer_role.sql` | once, to give Member 3's Flow 4 sync-back its own write login |
 
 If `01` is ever re-run, re-run `03`, `07` and `09` too: `01` drops the views and `close_departed_flights()`, and restores the embeddings foreign key itself.
@@ -382,7 +382,7 @@ These are deliberate, for Member 2's cleansing step (listed in the headers of `0
 
 **5. Status rules** (kept true by `close_departed_flights()`): departed flights are `LANDED` or `DELAYED`, and their tickets are `USED`; regional lines are `used` once their route has departed and `active` before.
 
-**6. Connection.** Databricks uses the owner connection string (session pooler, port 5432), shared privately. RLS is enabled on all 10 tables to block Supabase's public API. The owner is not affected, but any other login sees 0 rows. If a separate read-only login is wanted, run `sql/postgres/11_read_only_role.sql`; it adds `SELECT` policies for the role `etl_reader`.
+**6. Connection.** Databricks connects with the read-only login `etl_reader` (from `sql/postgres/11_read_only_role.sql`) through the session pooler, port 5432, stored as the Databricks secret `airline/supabase_url`. RLS is enabled on all 10 tables to block Supabase's public API; `etl_reader` reads through its `SELECT` policies and cannot change any data.
 
 ---
 
