@@ -24,6 +24,7 @@ Legend: **PK** primary key · **FK** foreign key · **UQ** unique · **NN** not 
 | – | `05`, `06` (CRUD demos), `vector/02` (search demo) | any time, they clean up after themselves |
 | – | `08`, `10`, `12`, `vector/03` | one-off upgrades of the live database (already applied on Supabase) |
 | – | `11_read_only_role.sql` | optional, only if a separate read-only login is wanted |
+| – | `13_flow4_writer_role.sql` | once, to give Member 3's Flow 4 sync-back its own write login |
 
 If `01` is ever re-run, re-run `03`, `07` and `09` too: `01` drops the views and `close_departed_flights()`, and restores the embeddings foreign key itself.
 
@@ -265,7 +266,7 @@ erDiagram
 | `traveler_code` | `VARCHAR(10)` | NN, **FK** → `traveler` | |
 | `travel_class` | `VARCHAR(20)` | | one free-text field, no cabin table |
 | `reserved_at` | `TIMESTAMP` | NN, default now (Bahrain) | **Bahrain local**, always before the route |
-| `reservation_status` | `VARCHAR(15)` | NN | `Confirmed`, `confirmed`, `Flown`, `CANCELLED`, `cxl` |
+| `reservation_status` | `VARCHAR(15)` | NN | `Confirmed`, `confirmed`, `CONFIRMED`, `CANCELLED`, `Cancelled`, `Flown` |
 | `sales_channel` | `VARCHAR(20)` | | |
 | `checkin_kiosk_code` | `VARCHAR(10)` | | 🗑️ (named in the task division) |
 | `agent_terminal` | `VARCHAR(10)` | | 🗑️ |
@@ -328,15 +329,18 @@ UQ (`flight_id`, `source_type`, `source_ref`) · HNSW index `idx_flight_note_emb
 
 ## Planted data-quality issues
 
-These are deliberate, for Member 2's cleansing step (listed in the headers of `03` and `04`).
+These are deliberate, for Member 2's cleansing step (listed in the headers of `03` and `04`). The rows marked *Intended* were found by Member 2's ETL checks and are kept on purpose as extra test cases.
 
 | Schema | Issue |
 |---|---|
 | mainline | passenger 41 duplicates 1 (UPPER-case name), 42 duplicates 5 (lower-case name, UPPER-case email) |
 | mainline | NULL email (12), NULL date of birth (26), NULL nationality (34), NULL notes (flights 9, 31), NULL `actual_arrival` (flight 23), some NULL `payment_method` |
-| mainline | double bookings: passenger 17 has two live tickets on flight 93 (tickets 98, 165), passenger 24 two on flight 45 (tickets 73, 75) |
+| mainline | double bookings (two live tickets for one person on one flight): passenger 17 on flight 93 (tickets 98, 165), passenger 24 on flight 45 (tickets 73, 75) |
+| mainline | double bookings that appear only **after** duplicate passenger 41 is merged into passenger 1: flight 41 (tickets 64 and 104) and flight 19 (tickets 108 and 125). Intended: they test that de-duplication runs before the double-booking check |
 | both | the same 10 people exist in both schemas (`TRV-0001`…`TRV-0010` = passengers 1, 2, 3, 6, 9, 14, 17, 21, 23, 30; match on `lower(email)`) |
 | regional | `TRV-0031` duplicates `TRV-0011`, `TRV-0032` duplicates `TRV-0016` |
+| regional | double bookings on different reservations: `TRV-0016` twice on route 5012 (lines 23, 68), `TRV-0021` twice on route 5010 (lines 44, 49), `TRV-0030` twice on route 5019 (lines 37, 51). Intended, like the mainline ones |
+| regional | NULL `travel_class` on reservations 900000017, 900000068 and 900000080 (fare lines 23, 85, 86, 98, 99; 4 of them active). Intended: the class is unknown, so revenue per cabin shows them under "Unknown" |
 | regional | birth dates in 4 text formats; country, city, class and status in mixed casing / aliases |
 | regional | currency `BHD` / `bhd` / `USD`; some fares drift from `route.fare_amount × factor`; NULL `fare_amount` on lines 17 and 44; lines 100–102 are exact copies of 3, 20, 33 |
 | regional | `delay_minutes` NULL on 2 operated routes (counted in `delay_not_reported`) |
@@ -345,7 +349,7 @@ These are deliberate, for Member 2's cleansing step (listed in the headers of `0
 
 ## Notes for Member 2 (ETL / Databricks)
 
-**1. Incremental refresh (watermarks).**
+**1. Refresh strategy and watermarks.** Member 2's pipeline runs a **full reload** on every run (see the warehouse section of the README), so inserts, updates and deletes are always in step. The watermark columns below are kept for a future incremental load:
 
 | Schema | Watermark column | Type | Time zone |
 |---|---|---|---|
@@ -394,7 +398,7 @@ SET    review_count     = COALESCE(%(review_count)s, 0),
 WHERE  flight_id = %(flight_id)s;
 ```
 
-The `updated_at` trigger fires, so Member 2's next incremental load picks the change up.
+The `updated_at` trigger fires on every sync. Member 2's next full reload picks the change up. Member 3 connects with the restricted login from `sql/postgres/13_flow4_writer_role.sql`: it can read `mainline_carrier` and update only these three columns.
 
 **MongoDB settings read by Flow 5** (`vector/embed_flight_notes.py`, also the checkbox on dashboard page 4). The first match wins:
 

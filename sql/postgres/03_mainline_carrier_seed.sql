@@ -12,7 +12,9 @@
 --   * the same people also exist in regional_partner.traveler (cross-schema duplicates)
 --   * double bookings: passenger 17 holds two live tickets on flight 93 (tickets 98, 165,
 --     bookings 78 and 135) and passenger 24 two on flight 45 (tickets 73, 75, bookings 59
---     and 60) - the ETL should keep one seat per passenger per flight
+--     and 60) - the ETL should keep one seat per passenger per flight; after duplicate
+--     passenger 41 is merged into passenger 1, two more appear: flight 41 (tickets 64, 104)
+--     and flight 19 (tickets 108, 125)
 -- DESIGN NOTES (not errors):
 --   * ticket.fare_paid = base_fare x fare_multiplier x 0.90-1.15: the price paid varies
 --     with the sale date (early-bird / last-minute). The CRUD script and the dashboard

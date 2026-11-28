@@ -11,9 +11,12 @@
 --   * country free text: 'Bahrain','bahrain','BAHRAIN','Kingdom of Bahrain','KSA','UK',NULL
 --   * city names with mixed casing / aliases ('Manama','MANAMA','Bahrain','Kuwait')
 --   * travel_class: 'Economy','ECONOMY','econ','Y','Business','Prem Econ',NULL ...
---   * reservation_status casing: 'Confirmed','confirmed','CANCELLED','cxl','Flown'
+--   * reservation_status casing: 'Confirmed','confirmed','CONFIRMED','CANCELLED','Cancelled','Flown'
 --   * fare_line currency 'BHD' / 'bhd' / 'USD'; some fares drift from route.fare_amount
 --   * fare_line 17 and 44 have NULL fare_amount; last 3 fare_line rows are exact duplicates
+--   * double bookings: TRV-0016 on route 5012 (lines 23, 68), TRV-0021 on route 5010 (44, 49),
+--     TRV-0030 on route 5019 (37, 51); NULL travel_class on reservations 900000017, 900000068,
+--     900000080 (lines 23, 85, 86, 98, 99)
 -- DESIGN NOTES (not errors):
 --   * fare_line.fare_amount = route.fare_amount x class factor, copied at sale time:
 --     Economy 1.00, Premium Economy 1.45, Business 2.60 (same factors as the dashboard form)
