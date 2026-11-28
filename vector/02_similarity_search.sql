@@ -31,7 +31,7 @@ SELECT f.flight_number,
        END
                                                                                    AS delay_min,
        (SELECT count(*) FROM mainline_carrier.ticket t
-        WHERE t.flight_id = f.flight_id AND t.ticket_status <> 'REFUNDED')         AS passengers,
+        WHERE t.flight_id = f.flight_id AND t.ticket_status NOT IN ('REFUNDED', 'VOID')) AS passengers,
        round((1 - (e.embedding <=> q.embedding))::numeric, 3)                     AS similarity,
        left(e.notes, 90)                                                           AS notes
 FROM vector_store.flight_note_embeddings e

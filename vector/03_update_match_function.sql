@@ -4,7 +4,8 @@
 --          stored embeddings (safe to re-run on Supabase).
 --   * returns only flights that already happened ("similar PAST flights")
 --   * early departures show 0 min delay instead of a negative number
---   * "bookings" excludes refunded tickets, the same as "passengers"
+--   * passengers, bookings and revenue exclude refunded and void tickets
+--     (the same rule as the warehouse)
 -- =====================================================================
 
 CREATE OR REPLACE FUNCTION vector_store.match_flight_notes(
@@ -38,6 +39,9 @@ LANGUAGE sql STABLE AS $$
     WHERE pf.scheduled_departure < now()  -- only flights that already happened ("similar PAST flights")
     ORDER BY e.embedding <=> query_embedding
     LIMIT match_count * 4                 -- over-fetch, then keep best hit per flight
+    -- Known limit: the past-flights filter is applied after the HNSW index scan, so on a very
+    -- large table a search could return fewer than k rows (raise hnsw.ef_search to compensate).
+    -- With 54 vectors PostgreSQL scans them all, so the results are complete.
   ),
   best_per_flight AS (
     SELECT DISTINCT ON (n.flight_id) n.*
@@ -47,9 +51,9 @@ LANGUAGE sql STABLE AS $$
   ),
   ticket_stats AS (                       -- 2) relational enrichment (join back)
     SELECT t.flight_id,
-           count(*) FILTER (WHERE t.ticket_status <> 'REFUNDED') AS passengers,
-           count(DISTINCT t.booking_id) FILTER (WHERE t.ticket_status <> 'REFUNDED') AS bookings,
-           sum(t.fare_paid) FILTER (WHERE t.ticket_status <> 'REFUNDED') AS revenue_bhd
+           count(*) FILTER (WHERE t.ticket_status NOT IN ('REFUNDED', 'VOID')) AS passengers,
+           count(DISTINCT t.booking_id) FILTER (WHERE t.ticket_status NOT IN ('REFUNDED', 'VOID')) AS bookings,
+           sum(t.fare_paid) FILTER (WHERE t.ticket_status NOT IN ('REFUNDED', 'VOID')) AS revenue_bhd
     FROM mainline_carrier.ticket t
     WHERE t.flight_id IN (SELECT b.flight_id FROM best_per_flight b)
     GROUP BY t.flight_id
