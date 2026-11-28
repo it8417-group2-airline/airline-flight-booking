@@ -74,13 +74,13 @@ An airline sells seats on its own **mainline** flights and through a **regional 
 ## 🔐 Tutor access
 
 > [!NOTE]
-> All platforms are registered under the group's **depersonalised account**. The password for each platform is in the **private access note** on Moodle, never in GitHub.
+> All platforms are registered under the group's **depersonalised account**: **it8417.group2.airline@gmail.com**. The password for each platform is in the **private access note** on Moodle, never in GitHub.
 
 | Platform | Open | Sign in with | What to look at |
 |---|---|---|---|
 | 📊 **Streamlit dashboard** | the app link in the Moodle access note | no login needed | pages 1–4; every page reads live data |
 | 🐘 **Supabase** (PostgreSQL + pgvector) | [supabase.com/dashboard](https://supabase.com/dashboard) | group account | **Table Editor** → schemas `mainline_carrier`, `regional_partner`, `vector_store` · **SQL Editor** → the checks below |
-| 🧱 **Databricks** | workspace link in the Moodle access note | group account | **Catalog** → `workspace` → `airline_bronze` / `airline_staging` / `airline_gold` · **Jobs & Pipelines** → `airline_etl_flow1` · **Workspace** → Git folder `databricks/` · **SQL Editor** → the checks in [the warehouse section](#-analytical-role-databricks-warehouse) |
+| 🧱 **Databricks** | [dbc-6128b67f-20a8.cloud.databricks.com](https://dbc-6128b67f-20a8.cloud.databricks.com) | group account | **Catalog** → `workspace` → `airline_bronze` / `airline_staging` / `airline_gold` · **Jobs & Pipelines** → `airline_etl_flow1` · **Workspace** → Git folder `databricks/` · **SQL Editor** → the checks in [the warehouse section](#-analytical-role-databricks-warehouse) |
 | 🍃 **MongoDB Atlas** | [cloud.mongodb.com](https://cloud.mongodb.com) | group account | collections `passenger_feedback`, `baggage_events` |
 | 🐙 **GitHub** | [this repository](https://github.com/it8417-group2-airline/airline-flight-booking) | public | code and [commit history per member](https://github.com/it8417-group2-airline/airline-flight-booking/commits/main) |
 
@@ -273,7 +273,7 @@ sequenceDiagram
 | **Gemini `gemini-embedding-001` at 1536 dimensions** | matches the `vector(1536)` column the task division asks for; free tier; separate task types for stored notes and search queries. The same model must embed both sides. |
 | **HNSW index, `vector_cosine_ops`** | no training step (unlike IVFFlat), good recall on a small, growing table, supports inserts |
 | **Incremental embedding** | `md5(notes)` is stored, so only new or changed notes call the API. A model change triggers a re-embed. |
-| **Enrichment inside one SQL function** | the dashboard and the CLI share the same logic: only flights that have **already departed**, delay never negative, refunded tickets excluded |
+| **Enrichment inside one SQL function** | the dashboard and the CLI share the same logic: only flights that have **already departed**, delay never negative (none for a cancelled flight), refunded and void tickets excluded (the same rule as the warehouse) |
 | **MongoDB review text (optional)** | Flow 5 also embeds `passenger_feedback.reviews[].comment`; reviews for unknown flights are skipped, not fatal |
 
 <details>
@@ -509,8 +509,8 @@ Member 3 adds the `mongodb/` scripts and dashboard page 3 (any `pages/3_*.py` fi
 | Member | Role | Owns |
 |---|---|---|
 | **Abrar** (Member 1) | Operational & vector engineer | Supabase, both PostgreSQL schemas, seed data, CRUD, views, pgvector Flows 5 & 6, dashboard pages 1 & 4, README |
-| **Fatema** (Member 2) | ETL & warehouse engineer | Databricks bronze/staging/star schema, Flow 1, "Sync now", dashboard page 2 |
-| **Eman** (Member 3) | NoSQL & dashboard lead | MongoDB Atlas, Flows 2, 3 & 4, Streamlit app shell and deployment, dashboard page 3 |
+| **Fatema** (Member 2) | ETL & warehouse engineer | Databricks bronze/staging/star schema, Flow 1, "Sync now", dashboard page 2, shared app shell and design (`app.py`, `ui.py`, theme) |
+| **Eman** (Member 3) | NoSQL & dashboard lead | MongoDB Atlas, Flows 2, 3 & 4, dashboard page 3, deployment to Streamlit Community Cloud |
 
 Every member commits from their **own GitHub account**, in small, described steps. See the [commit history](https://github.com/it8417-group2-airline/airline-flight-booking/commits/main).
 
