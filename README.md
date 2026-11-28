@@ -192,7 +192,7 @@ flowchart TB
 | `sql/postgres/09` | `close_departed_flights()`: keeps statuses realistic as time passes | ✅ run before every demo |
 | `vector/02` | similarity search written out in SQL (for the report and viva) | ✅ |
 | `sql/postgres/08` · `10` · `12` · `vector/03` | one-off upgrades of the live database (already applied) | n/a |
-| `sql/postgres/11` | optional read-only login (`etl_reader`) with RLS policies | ✅ |
+| `sql/postgres/11` | read-only login (`etl_reader`) with RLS policies, used by the Databricks extract | ✅ |
 | `sql/postgres/13` | Flow 4 login (`flow4_writer`): read mainline, update only the 3 feedback columns | ✅ |
 
 > [!WARNING]
@@ -472,8 +472,9 @@ airline-flight-booking/
 │   ├── 08_update_flight_notes.sql          one-off live upgrade (applied)
 │   ├── 09_close_departed_flights.sql       keeps statuses realistic
 │   ├── 10_fix_booking_dates.sql            one-off live upgrade (applied)
-│   ├── 11_read_only_role.sql               optional read-only login
-│   └── 12_upgrade_live_audit_fixes.sql     one-off live upgrade
+│   ├── 11_read_only_role.sql               read-only login (etl_reader, used by Databricks)
+│   ├── 12_upgrade_live_audit_fixes.sql     one-off live upgrade (applied)
+│   └── 13_flow4_writer_role.sql            Flow 4 login (flow4_writer, used by Member 3)
 ├── vector/                        vector role (Flows 5 and 6)
 │   ├── 01_pgvector_setup.sql      table · HNSW index · match_flight_notes()
 │   ├── 02_similarity_search.sql   search written out in SQL
@@ -497,7 +498,7 @@ Member 3 adds the `mongodb/` scripts and dashboard page 3 (any `pages/3_*.py` fi
 ## 🛡️ Security and data protection
 
 - **No secrets in Git.** `secrets.toml` and `.env` are ignored in every folder, only `*.example` templates are committed, and GitHub push protection is on. Credentials reach the tutor through the private Moodle note.
-- **Row Level Security** is enabled on all 10 operational tables, so Supabase's public API cannot read them. An optional read-only login (`11_read_only_role.sql`) gives `SELECT`-only access for the warehouse or the tutor.
+- **Row Level Security** is enabled on all 10 operational tables, so Supabase's public API cannot read them. Two restricted logins avoid sharing the owner password: `etl_reader` (`11_read_only_role.sql`, `SELECT` only, used by Databricks) and `flow4_writer` (`13_flow4_writer_role.sql`, can update only the three Flow 4 feedback columns).
 - **Parameterised SQL** everywhere in Python (`%s` placeholders). The only dynamic table names come from a fixed whitelist.
 - **Fake personal data only.** Every name, email (`@example.com`) and phone number in the seed data is invented.
 
@@ -508,8 +509,8 @@ Member 3 adds the `mongodb/` scripts and dashboard page 3 (any `pages/3_*.py` fi
 | Member | Role | Owns |
 |---|---|---|
 | **Abrar** (Member 1) | Operational & vector engineer | Supabase, both PostgreSQL schemas, seed data, CRUD, views, pgvector Flows 5 & 6, dashboard pages 1 & 4, README |
-| **Member 2** | ETL & warehouse engineer | Databricks bronze/staging/star schema, Flow 1, "Sync now", dashboard page 2 |
-| **Member 3** | NoSQL & dashboard lead | MongoDB Atlas, Flows 2, 3 & 4, Streamlit app shell and deployment, dashboard page 3 |
+| **Fatema** (Member 2) | ETL & warehouse engineer | Databricks bronze/staging/star schema, Flow 1, "Sync now", dashboard page 2 |
+| **Eman** (Member 3) | NoSQL & dashboard lead | MongoDB Atlas, Flows 2, 3 & 4, Streamlit app shell and deployment, dashboard page 3 |
 
 Every member commits from their **own GitHub account**, in small, described steps. See the [commit history](https://github.com/it8417-group2-airline/airline-flight-booking/commits/main).
 
