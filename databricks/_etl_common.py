@@ -320,12 +320,16 @@ class Audit:
     def log(self, table, step, before, after, note=""):
         self.seq += 1
         step = f"{self.seq:02d} {step}"          # numbered so the audit always sorts in run order
+        removed = max(int(before) - int(after), 0)  # steps that add rows (e.g. the calendar) log 0, the note says what was added
         self.rows.append((self.run_id, self.run_ts, self.layer, table, step,
-                          int(before), int(after), int(before) - int(after), note))
+                          int(before), int(after), removed, note))
         print(f"[{self.layer}] {table:<20} {step:<46} {before:>5} -> {after:<5} {note}")
 
     def save(self):
+        """Re-running a layer for the same extract replaces its earlier audit rows instead of adding a copy."""
         if self.rows:
+            run_id, layer = (str(v).replace("'", "''") for v in (self.run_id, self.layer))
+            spark.sql(f"DELETE FROM {AUDIT_TABLE} WHERE run_id = '{run_id}' AND layer = '{layer}'")
             spark.createDataFrame(self.rows, AUDIT_SCHEMA).write.mode("append").saveAsTable(AUDIT_TABLE)
 
 
