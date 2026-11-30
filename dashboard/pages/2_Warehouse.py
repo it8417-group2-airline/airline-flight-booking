@@ -26,6 +26,14 @@ import ui
 
 st.set_page_config(page_title="Warehouse · Databricks", page_icon="🏛️", layout="wide")
 ui.apply_theme()
+# page-local layout fixes: keep "34,313 BHD" on one line, and keep the 5 pipeline steps on one row on laptops
+st.markdown("""<style>
+.ui-kpi__value, .ui-kpi__unit { white-space: nowrap; }
+@media (min-width: 1100px) {
+  .ui-flow { flex-wrap: nowrap; }
+  .ui-flow__step { min-width: 0; flex: 1 1 0; }
+}
+</style>""", unsafe_allow_html=True)
 
 GOLD, STAGING, AUDIT, BRONZE = dbx.GOLD, dbx.STAGING, dbx.AUDIT, dbx.BRONZE
 CARRIER_ORDER = ["Mainline carrier", "Regional partner"]
