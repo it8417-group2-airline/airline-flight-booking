@@ -45,7 +45,6 @@ EXAMPLES = [
 # ------------------------------------------------------------------ status + Flow 5 button
 ui.section("Embedding status", "How many flight notes are stored as vectors, and how many still need embedding.",
            icon="🧠")
-c1, c2, c3, c4 = st.columns(4)
 with_notes = scalar("SELECT count(*) FROM mainline_carrier.flight WHERE notes IS NOT NULL AND btrim(notes) <> ''")
 embedded = scalar("SELECT count(DISTINCT flight_id) FROM vector_store.flight_note_embeddings "
                   "WHERE source_type = 'flight_notes'")
@@ -54,10 +53,12 @@ stale = scalar("""SELECT count(*) FROM mainline_carrier.flight f
                          ON e.flight_id = f.flight_id AND e.source_type = 'flight_notes'
                   WHERE f.notes IS NOT NULL AND btrim(f.notes) <> ''
                     AND (e.flight_id IS NULL OR e.content_hash <> md5(btrim(f.notes)))""")
-c1.metric("Flights with notes", with_notes)
-c2.metric("Embedded", embedded)
-c3.metric("New / changed, not embedded", stale)
-c4.metric(f"Model · {model_name()}", f"{EMBED_DIM}-d", help="Each note is stored as a vector of this many numbers")
+ui.kpi_row([   # same numbers as before, as the shared KPI cards (long labels wrap instead of being cut off)
+    ui.Kpi("Flights with notes", f"{with_notes:,}", "mainline_carrier.flight.notes", "📝"),
+    ui.Kpi("Embedded", f"{embedded:,}", "flights stored as vectors", "🧠", accent="teal"),
+    ui.Kpi("New or changed", f"{stale:,}", "notes not embedded yet", "🆕"),
+    ui.Kpi("Vector size", f"{EMBED_DIM}-d", f"model {model_name()}", "📐", accent="teal"),
+])
 # Vectors from different models cannot be compared, so warn if any stored vector used another model
 other_models = scalar("SELECT count(*) FROM vector_store.flight_note_embeddings WHERE model_name <> %s", (model_name(),))
 if other_models:
@@ -99,9 +100,9 @@ def use_example(text: str) -> None:
 
 
 st.write("Try an example:")
-ex_cols = st.columns(len(EXAMPLES))
-for col, ex in zip(ex_cols, EXAMPLES, strict=True):
-    col.button(ex, on_click=use_example, args=(ex,), width="stretch")
+ex_cols = st.columns(2)   # 2 per row, so the full example text fits on each button
+for i, ex in enumerate(EXAMPLES):
+    ex_cols[i % 2].button(ex, on_click=use_example, args=(ex,), width="stretch")
 
 with st.form("search"):
     query = st.text_input("Describe the disruption you are looking for", key="search_text")
@@ -113,6 +114,7 @@ with st.form("search"):
 SEARCH_SQL = "SELECT * FROM vector_store.match_flight_notes(%s::vector, %s, %s)"
 
 if go and query.strip():
+    st.session_state["search_attempted"] = True   # hides the start hint below (results or an error show instead)
     try:
         with st.spinner("Embedding the query and searching…"):
             qvec = embed_query(query.strip())
@@ -126,6 +128,11 @@ if go and query.strip():
         st.session_state["search_query"] = query.strip()
 
 results = st.session_state.get("search_results")
+if results is None and not st.session_state.get("search_attempted"):   # friendly start, no automatic search
+    with ui.card_container("search_hint"):
+        st.markdown("🛬 **Your results will appear here.** Pick an example above or describe a disruption in your own "
+                    "words, then press **Search**. Each match shows the past flight's route, delay, passengers, "
+                    "revenue and its MongoDB rating, ranked by cosine similarity.")
 if results is not None:
     st.caption(f'Results for: "{st.session_state.get("search_query", "")}"')
     if results.empty:
