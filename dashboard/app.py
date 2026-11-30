@@ -57,8 +57,8 @@ PAGE_INFO = {   # number -> (emoji, title, what it shows, tags, gold tag)
           ["2 schemas", "Bookings"], "PostgreSQL"),
     "2": ("🏛️", "Data warehouse", "Databricks star schema with on-time charts, a carrier filter and Sync now.",
           ["Star schema", "Sync now"], "Databricks"),
-    "3": ("💬", "Passenger feedback", "MongoDB documents side by side, plus a form for reviews and photo likes.",
-          ["Reviews", "Photo likes"], "MongoDB"),
+    "3": ("💬", "Feedback & bags", "Reviews, ratings per route, photo likes and bag journeys, live from MongoDB.",
+          ["Reviews", "Baggage"], "MongoDB"),
     "4": ("🔎", "Semantic search", "Describe a disruption in plain words and find similar past flights.",
           ["Embeddings", "Cosine search"], "pgvector"),
 }
@@ -74,7 +74,7 @@ FLOWS = [
 TEAM = [
     ("Abrar", "Member 1 · Operational & vector engineer", "PostgreSQL schemas, pgvector, pages 1 and 4"),
     ("Fatema", "Member 2 · Warehouse & ETL engineer", "Databricks ETL, star schema, page 2"),
-    ("Eman", "Member 3 · NoSQL & dashboard lead", "MongoDB, app shell and deployment, page 3"),
+    ("Eman", "Member 3 · NoSQL & dashboard lead", "MongoDB, Flows 2–4, page 3 and deployment"),
 ]
 
 
