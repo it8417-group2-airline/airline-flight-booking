@@ -140,6 +140,13 @@ host      = "dbc-6128b67f-20a8.cloud.databricks.com"
 http_path = "/sql/1.0/warehouses/64e0559336604ed6"
 token     = "<databricks-personal-access-token>"   # scopes: sql + jobs
 job_id    = 70626669880455
+
+[mongo]                           # page 3 and the mongodb/ scripts
+uri = "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/"
+db  = "airline"
+
+[flow4]                           # Flow 2 import + Flow 4 sync-back (restricted flow4_writer login)
+url = "postgresql://flow4_writer.<project-ref>:<flow4-password>@aws-1-<region>.pooler.supabase.com:5432/postgres"
 ```
 
 **Start the dashboard from the repository root**, so Streamlit finds `.streamlit/secrets.toml`:
@@ -329,7 +336,18 @@ A live Streamlit app, not a static report: every page queries the databases on e
 <tr>
 <td colspan="2"><img src="docs/assets/screenshot-wh_charts.png" alt="Page 2: on-time chart before and after the sync, and on-time performance per airline"><br><sub><b>On-time performance chart</b>: before vs after the sync, and per airline (<code>v_on_time_by_carrier_month</code>)</sub></td>
 </tr>
-<!-- Page 3 · Passenger feedback (Member 3): add its screenshots here, in the same style -->
+<tr><th colspan="2" align="left">📄 Page 3 · Passenger feedback (Member 3)</th></tr>
+<tr>
+<td colspan="2"><img src="docs/assets/screenshot-page3-overview.png" alt="Page 3: MongoDB KPIs, live insights, route map coloured by rating, star distribution and the rating pipelines"><br><sub><b>Overview</b>: KPIs and live insights from MongoDB, route map coloured by rating, star distribution, <code>RATING_BY_DELAY</code> and <code>RATING_PER_FLIGHT</code></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/screenshot-page3-reviews.png" alt="Page 3: latest reviews feed and the passenger feedback form"><br><sub><b>Reviews</b>: newest <code>reviews[]</code> entries and the feedback form (insert, like, delete in MongoDB)</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-page3-baggage.png" alt="Page 3: bags by status and one bag's journey from check-in to claim or loss"><br><sub><b>Baggage</b>: <code>BAGGAGE_BY_STATUS</code> and one booking's bag journey (index <code>booking_id, timestamp</code>)</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/screenshot-page3-compare.png" alt="Page 3: imported PostgreSQL fields next to MongoDB-only fields for one flight"><br><sub><b>PostgreSQL ↔ MongoDB</b>: imported IDs (Flow 2) next to MongoDB-only fields (Flow 3)</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-page3-sync.png" alt="Page 3: Flow 4 sync and Flow 2 import buttons, and the indexing strategy"><br><sub><b>Manage data</b>: Flow 4 sync to PostgreSQL, Flow 2 import, and the indexing strategy</sub></td>
+</tr>
 <tr><th colspan="2" align="left">📄 Page 4 · Semantic search (Member 1)</th></tr>
 <tr>
 <td colspan="2"><img src="docs/assets/screenshot-search_page.png" alt="Page 4: embedding status, Flow 5 button and semantic search results"><br><sub><b>Semantic search</b>: embedding status, Flow 5 button, and results enriched with route, delay, passengers and revenue</sub></td>
@@ -436,7 +454,58 @@ SELECT * FROM workspace.airline_gold.v_on_time_by_carrier_month ORDER BY year_mo
 
 ## 🍃 NoSQL role: MongoDB Atlas
 
-*Member 3.* **Step 1 (import, Flow 2):** core records are copied from PostgreSQL into `passenger_feedback`, keeping the original `booking_id`, `passenger_id` and `flight_id`. **Step 2 (extend, Flow 3):** data that only exists in MongoDB is added to those documents: embedded `reviews[]` (rating, comment, date) and `photo_likes`, plus a `baggage_events` collection. Includes CRUD on the extended documents, aggregation pipelines (e.g. average rating per flight), an indexing strategy justified with `explain()`, and the **Flow 4** sync-back into PostgreSQL.
+*Member 3.* Passenger feedback and baggage live in MongoDB Atlas, database `airline`. The data gets there in **two steps**, and the aggregates flow back into PostgreSQL. All logic is in [`mongodb/feedback.py`](mongodb/feedback.py), shared by the numbered scripts and dashboard page 3.
+
+| Step | Script | What it does |
+|---|---|---|
+| **Flow 2** import | [`01_import_from_postgres.py`](mongodb/01_import_from_postgres.py) | one document per mainline ticket in `passenger_feedback`, `_id` = `ticket_id`; the original `ticket_id`, `booking_id`, `passenger_id`, `flight_id` are kept and checked; core fields (passenger, flight, route, times, cabin, status) under `core`. Re-runs refresh `core` and add new bookings, never touching reviews or likes |
+| **Flow 3** extend | [`02_extend_in_mongodb.py`](mongodb/02_extend_in_mongodb.py) | data that exists **only** in MongoDB: embedded `reviews[]` (`review_id`, `rating`, `comment`, `date`), `photo_likes`, and the `baggage_events` collection (`CHECKED_IN → LOADED → IN_TRANSIT → ARRIVED → CLAIMED`, some `DELAYED` or `LOST`). Only passengers who flew get them, and the rating follows the real delay |
+| CRUD | [`03_crud.py`](mongodb/03_crud.py) | insert a review (`$push`), read a passenger's feedback, update a rating (positional `$`), increment `photo_likes` (`$inc`), delete a review (`$pull`) |
+| Aggregation | [`04_aggregations.py`](mongodb/04_aggregations.py) | average rating + review count + likes per flight, rating per delay band (`$bucket`), where each bag ended up |
+| Indexes | [`05_indexes.py`](mongodb/05_indexes.py) | creates the indexes below and prints `explain()` before (COLLSCAN) and after (IXSCAN) |
+| **Flow 4** sync-back | [`06_sync_back_to_postgres.py`](mongodb/06_sync_back_to_postgres.py) | per-flight aggregates → `mainline_carrier.flight.review_count`, `avg_rating`, `photo_like_total` with the [agreed UPDATE](docs/schema_design.md#contract-for-member-3-mongodb--flow-4), as the restricted `flow4_writer` login, in one transaction, only for flights that changed |
+
+**Indexing strategy** (every index serves a query that page 3 or Flow 4 runs):
+
+| Collection | Index | Query it serves |
+|---|---|---|
+| `passenger_feedback` | `flight_id` | flight filter on page 3, per-flight aggregation |
+| `passenger_feedback` | `passenger_id, booking_id` | "read a passenger's feedback", sorted by booking (also serves `passenger_id` alone) |
+| `passenger_feedback` | `reviews.review_id` (multikey) | update / delete one review |
+| `baggage_events` | `booking_id, timestamp` | one booking's bag timeline in time order |
+| `baggage_events` | `status` | count of lost / delayed bags |
+
+**Run order** (from the repository root, with `[mongo]` and `[flow4]` in `.streamlit/secrets.toml`):
+
+```bash
+python mongodb/01_import_from_postgres.py      # Flow 2
+python mongodb/02_extend_in_mongodb.py         # Flow 3
+python mongodb/05_indexes.py --save docs/mongodb_explain.md
+python mongodb/04_aggregations.py
+python mongodb/03_crud.py
+python mongodb/06_sync_back_to_postgres.py     # Flow 4, then Sync now on page 2 carries it into dim_flight
+```
+
+**Dashboard page 3** shows the imported (🐘) and extended (🍃) fields side by side, the passenger feedback form (a new review or photo like updates the counts at once), the three aggregation pipelines, a **Flow 4** "Sync ratings to PostgreSQL" button with a before/after table, and a **Flow 2** "Import new bookings" button that picks up a booking made on page 1.
+
+<details>
+<summary><b>🍃 Two-minute check of MongoDB</b> (Atlas → Browse Collections, or mongosh)</summary>
+
+<br>
+
+```javascript
+use airline
+db.passenger_feedback.countDocuments()                                  // one per mainline ticket
+db.passenger_feedback.findOne({ "reviews.0": { $exists: true } })       // imported IDs + core, reviews[], photo_likes
+db.baggage_events.countDocuments()
+db.passenger_feedback.aggregate([                                        // average rating per flight
+  { $unwind: "$reviews" },
+  { $group: { _id: "$flight_id", reviews: { $sum: 1 }, avg_rating: { $avg: "$reviews.rating" } } },
+  { $sort: { reviews: -1 } }, { $limit: 5 } ])
+db.passenger_feedback.getIndexes()
+```
+
+</details>
 
 ---
 
@@ -447,13 +516,23 @@ airline-flight-booking/
 ├── dashboard/                     Streamlit app (Flow 7)
 │   ├── app.py                     sidebar navigation + home page
 │   ├── ui.py                      shared design: banner, KPI cards, section headers, colours
+│   ├── db.py                      one import for all four databases (st.secrets): PostgreSQL, Databricks, MongoDB, flow4 login
 │   ├── pg_utils.py                PostgreSQL connections: shared read + private write
 │   ├── dbx_utils.py               Databricks SQL warehouse + Jobs API (page 2)
 │   ├── assets/                    logo
 │   └── pages/
 │       ├── 1_Operational.py       both schemas · comparison toggle · simulate booking
 │       ├── 2_Warehouse.py         star schema views · Sync now · carrier filter
+│       ├── 3_Passenger_Feedback.py  MongoDB side by side · feedback form · Flow 4 / Flow 2 buttons
 │       └── 4_Semantic_Search.py   pgvector search · Flow 5 button
+├── mongodb/                       NoSQL role (Flows 2, 3 and 4)
+│   ├── feedback.py                shared logic: import, extend, CRUD, pipelines, indexes, sync-back
+│   ├── 01_import_from_postgres.py Flow 2: tickets → passenger_feedback, IDs preserved
+│   ├── 02_extend_in_mongodb.py    Flow 3: reviews[], photo_likes, baggage_events
+│   ├── 03_crud.py                 CRUD on the extended documents
+│   ├── 04_aggregations.py         aggregation pipelines
+│   ├── 05_indexes.py              indexes + explain() before / after
+│   └── 06_sync_back_to_postgres.py  Flow 4: aggregates → mainline_carrier.flight
 ├── databricks/                    analytical role (Flow 1), a Git folder in Databricks
 │   ├── 00_connectivity_test.py    Supabase reachable, read-only
 │   ├── _etl_common.py             shared cleansing rules and helpers
@@ -490,8 +569,6 @@ airline-flight-booking/
 ├── .env.example
 └── requirements.txt
 ```
-
-Member 3 adds the `mongodb/` scripts and dashboard page 3 (any `pages/3_*.py` file appears in the sidebar and on the home page automatically).
 
 ---
 
