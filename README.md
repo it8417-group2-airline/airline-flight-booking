@@ -78,7 +78,7 @@ An airline sells seats on its own **mainline** flights and through a **regional 
 
 | Platform | Open | Sign in with | What to look at |
 |---|---|---|---|
-| 📊 **Streamlit dashboard** | the app link in the Moodle access note | no login needed | pages 1–4; every page reads live data |
+| 📊 **Streamlit dashboard** | https://airline-group2.streamlit.app | no login needed | pages 1–4; every page reads live data |
 | 🐘 **Supabase** (PostgreSQL + pgvector) | [supabase.com/dashboard](https://supabase.com/dashboard) | group account | **Table Editor** → schemas `mainline_carrier`, `regional_partner`, `vector_store` · **SQL Editor** → the checks below |
 | 🧱 **Databricks** | [dbc-6128b67f-20a8.cloud.databricks.com](https://dbc-6128b67f-20a8.cloud.databricks.com) | group account | **Catalog** → `workspace` → `airline_bronze` / `airline_staging` / `airline_gold` · **Jobs & Pipelines** → `airline_etl_flow1` · **Workspace** → Git folder `databricks/` · **SQL Editor** → the checks in [the warehouse section](#-analytical-role-databricks-warehouse) |
 | 🍃 **MongoDB Atlas** | [cloud.mongodb.com](https://cloud.mongodb.com) | group account | collections `passenger_feedback`, `baggage_events` |
