@@ -486,7 +486,9 @@ python mongodb/03_crud.py
 python mongodb/06_sync_back_to_postgres.py     # Flow 4, then Sync now on page 2 carries it into dim_flight
 ```
 
-**Dashboard page 3** shows the imported (🐘) and extended (🍃) fields side by side, the passenger feedback form (a new review or photo like updates the counts at once), the three aggregation pipelines, a **Flow 4** "Sync ratings to PostgreSQL" button with a before/after table, and a **Flow 2** "Import new bookings" button that picks up a booking made on page 1.
+📄 **Index proof:** [`docs/mongodb_explain.md`](docs/mongodb_explain.md): every query above goes from a full collection scan (COLLSCAN, 175 or 405 documents examined) to an index scan (IXSCAN, 1 to 5).
+
+**Dashboard page 3** has five tabs: **Overview** (live insights, a route map coloured by average rating, the star distribution and the rating pipelines), **Reviews** (the newest `reviews[]` entries and the feedback form: a new review, photo like or delete updates every count at once), **Baggage** (bags by status and one booking's bag journey), **PostgreSQL ↔ MongoDB** (imported 🐘 and extended 🍃 fields side by side, plus a raw document) and **Manage data** (a **Flow 4** "Sync ratings to PostgreSQL" button with a before/after table, a **Flow 2** "Import new bookings" button that picks up a booking made on page 1, and the index list).
 
 <details>
 <summary><b>🍃 Two-minute check of MongoDB</b> (Atlas → Browse Collections, or mongosh)</summary>
@@ -523,7 +525,7 @@ airline-flight-booking/
 │   └── pages/
 │       ├── 1_Operational.py       both schemas · comparison toggle · simulate booking
 │       ├── 2_Warehouse.py         star schema views · Sync now · carrier filter
-│       ├── 3_Passenger_Feedback.py  MongoDB side by side · feedback form · Flow 4 / Flow 2 buttons
+│       ├── 3_Passenger_Feedback.py  5 tabs: overview + route map · reviews · baggage · PostgreSQL ↔ MongoDB · sync
 │       └── 4_Semantic_Search.py   pgvector search · Flow 5 button
 ├── mongodb/                       NoSQL role (Flows 2, 3 and 4)
 │   ├── feedback.py                shared logic: import, extend, CRUD, pipelines, indexes, sync-back
@@ -563,6 +565,7 @@ airline-flight-booking/
 │   └── similarity_search.py       Flow 6 CLI
 ├── docs/
 │   ├── schema_design.md           column-level design, contracts, ETL notes
+│   ├── mongodb_explain.md         MongoDB explain() before / after the indexes
 │   └── assets/                    README artwork, screenshots and ERDs
 ├── .streamlit/config.toml         shared light theme for every page
 ├── .streamlit/secrets.toml.example
