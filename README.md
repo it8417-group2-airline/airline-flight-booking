@@ -27,7 +27,7 @@
 ---
 
 > [!IMPORTANT]
-> **Tutor, start here:** [🔐 Tutor access](#-tutor-access) lists every platform, the group account and a two-minute check for each database. Passwords and keys are **not** in this public repository. They are in the private access note submitted with the project on Moodle.
+> **Tutor, start here:** [🔐 Tutor access](#-tutor-access) lists every platform, the group account and a two-minute check for each database. Passwords and keys are **not** in this public repository. The passwords are in the private access note submitted with the project on Moodle. The live dashboard needs no login and no keys.
 
 ## ✈️ Project at a glance
 
@@ -126,7 +126,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-**Secrets.** Copy [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) to `.streamlit/secrets.toml` and fill in the values from the Moodle access note. That file is git-ignored in every folder.
+**Secrets.** Copy [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) to `.streamlit/secrets.toml` and fill in the values. `secrets.toml` is git-ignored in every folder. You only need these keys to run the code on your own computer. They are not in the Moodle access note, so please ask Group 2 for them.
 
 ```toml
 [postgres]
